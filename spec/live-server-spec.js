@@ -4,14 +4,17 @@ const path = require("path");
 const { findOnPath, registerAdapter } = require("./helpers/server-resolver");
 const { LiveLspClient, fileUri } = require("./helpers/live-lsp-client");
 
-const serverPath = process.env.TINYMIST_PATH || findOnPath("tinymist");
-const liveSuite = serverPath ? describe : () => {};
-
-liveSuite("ide-tinymist official server", () => {
+describe("ide-tinymist official server", () => {
+  let serverPath;
   let adapter, client, disposable, rootPath;
   let originalTimeout;
 
+  beforeAll(async () => {
+    serverPath = process.env.TINYMIST_PATH || (await findOnPath("tinymist"));
+  });
+
   beforeEach(async () => {
+    if (!serverPath) pending("tinymist is unavailable");
     jasmine.useRealClock();
     originalTimeout = jasmine.DEFAULT_TIMEOUT_INTERVAL;
     jasmine.DEFAULT_TIMEOUT_INTERVAL = 30000;
@@ -23,6 +26,7 @@ liveSuite("ide-tinymist official server", () => {
   });
 
   afterEach(async () => {
+    if (!serverPath) return;
     await client.stop();
     disposable.dispose();
     lumine.config.unset("ide-tinymist.serverPath");

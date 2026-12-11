@@ -25,5 +25,7 @@ exports.registerAdapter = ({ reportMissingServer } = {}) => {
   return { adapter, disposable };
 };
 
-exports.findOnPath = (name, env = process.env, platform = process.platform) =>
-  resolver.findExecutables(name, { env, platform })[0] || null;
+exports.findOnPath = async (name, env = process.env, platform = process.platform) => {
+  const [executable] = await resolver.findExecutables(name, { env, platform });
+  return executable ?? null;
+};
