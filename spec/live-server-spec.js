@@ -1,8 +1,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const main = require("../lib/main");
-const { findOnPath } = require("./helpers/server-resolver");
+const { findOnPath, registerAdapter } = require("./helpers/server-resolver");
 const { LiveLspClient, fileUri } = require("./helpers/live-lsp-client");
 
 const serverPath = process.env.TINYMIST_PATH || findOnPath("tinymist");
@@ -19,13 +18,7 @@ liveSuite("ide-tinymist official server", () => {
     rootPath = fs.mkdtempSync(path.join(os.tmpdir(), "ide-tinymist-live-"));
     await lumine.packages.activatePackage("ide-tinymist");
     lumine.config.set("ide-tinymist.serverPath", serverPath);
-    disposable = main.consumeIde({
-      registerAdapter(registered) {
-        adapter = registered;
-        return { dispose() {} };
-      },
-      reportMissingServer() {},
-    });
+    ({ adapter, disposable } = registerAdapter({ reportMissingServer() {} }));
     client = new LiveLspClient(adapter, rootPath);
   });
 

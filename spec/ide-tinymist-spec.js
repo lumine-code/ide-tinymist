@@ -1,26 +1,7 @@
-const { serverContext } = require("./helpers/server-resolver");
-const { resolveServer, assetFor } = require("../lib/server");
-const main = require("../lib/main");
+const { registerAdapter } = require("./helpers/server-resolver");
+const { assetFor } = require("../lib/server");
 
-const registerAdapter = () => {
-  let adapter;
-  const disposable = main.consumeIde({
-    registerAdapter(registered) {
-      adapter = registered;
-      return { dispose() {} };
-    },
-    getSessions: () => [],
-    restart: async () => {},
-  });
-  return { adapter, disposable };
-};
-
-describe("ide-tinymist server resolution", () => {
-  it("prefers the configured path and launches the lsp subcommand", async () => {
-    const launch = await resolveServer(serverContext(), process.execPath);
-    expect(launch.command).toBe(process.execPath);
-    expect(launch.args).toEqual(["lsp"]);
-  });
+describe("ide-tinymist managed release", () => {
   it("names the language server's asset, never the docs tool published beside it", () => {
     // The same release carries `tinymist-docs-tool-<target>` archives, so the
     // name is computed exactly rather than matched by prefix.

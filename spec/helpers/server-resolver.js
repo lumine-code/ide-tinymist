@@ -1,34 +1,29 @@
 const path = require("node:path");
-const { createServerResolver } = require(
+const { createServerResolver, resolveAdapterServer } = require(
   path.join(lumine.packages.resolvePackagePath("ide"), "lib", "server-resolver"),
 );
 
-exports.resolver = { ...createServerResolver() };
-exports.createServerResolver = createServerResolver;
-exports.serverContext = ({ managedServer = null, getManagedServer, ...overrides } = {}) => {
-  let settled = false;
-  let installed, failure;
-  let failed = false;
-  return {
-    rootPath: __dirname,
-    resolver: exports.resolver,
-    ...overrides,
-    getManagedServer() {
-      if (!settled) {
-        settled = true;
-        try {
-          installed = getManagedServer ? getManagedServer() : managedServer;
-        } catch (error) {
-          failed = true;
-          failure = error;
-        }
-      }
-      if (failed) throw failure;
-      return installed;
+const resolver = createServerResolver();
+exports.resolveAdapterServer = resolveAdapterServer;
+exports.serverContext = ({ managedServer = null, getManagedServer, ...overrides } = {}) => ({
+  rootPath: __dirname,
+  resolver,
+  getManagedServer: getManagedServer ?? (() => managedServer),
+  ...overrides,
+});
+
+exports.registerAdapter = ({ reportMissingServer } = {}) => {
+  let adapter;
+  const { mainModule } = lumine.packages.getActivePackage("ide-tinymist");
+  const disposable = mainModule.consumeIde({
+    registerAdapter(registered) {
+      adapter = registered;
+      return { dispose() {} };
     },
-  };
+    reportMissingServer,
+  });
+  return { adapter, disposable };
 };
-exports.serverApi = (api = {}) => ({ resolver: createServerResolver(), ...api });
-exports.installContext = (context) => ({ ...context, api: exports.serverApi(context.api) });
+
 exports.findOnPath = (name, env = process.env, platform = process.platform) =>
-  createServerResolver().findExecutables(name, { env, platform })[0] || null;
+  resolver.findExecutables(name, { env, platform })[0] || null;
