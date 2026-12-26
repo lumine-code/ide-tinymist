@@ -1,22 +1,27 @@
-const { registerAdapter } = require("./helpers/server-resolver");
-const { assetFor } = require("../lib/server");
+const { describe, it, beforeEach, afterEach } = require("node:test");
+const assert = require("node:assert/strict");
+const { registerAdapter } = require("../../spec/helpers/server-resolver");
+const { assetFor } = require("../../lib/server");
 
 describe("ide-tinymist managed release", () => {
   it("names the language server's asset, never the docs tool published beside it", () => {
     // The same release carries `tinymist-docs-tool-<target>` archives, so the
     // name is computed exactly rather than matched by prefix.
-    expect(assetFor({ platform: "win32", arch: "x64" })).toBe(
+    assert.equal(
+      assetFor({ platform: "win32", arch: "x64" }),
       "tinymist-x86_64-pc-windows-msvc.zip",
     );
-    expect(assetFor({ platform: "darwin", arch: "arm64" })).toBe(
+    assert.equal(
+      assetFor({ platform: "darwin", arch: "arm64" }),
       "tinymist-aarch64-apple-darwin.tar.gz",
     );
-    expect(assetFor({ platform: "linux", arch: "x64" })).toBe(
+    assert.equal(
+      assetFor({ platform: "linux", arch: "x64" }),
       "tinymist-x86_64-unknown-linux-gnu.tar.gz",
     );
-    expect(assetFor({ platform: "aix", arch: "ppc64" })).toBeNull();
+    assert.equal(assetFor({ platform: "aix", arch: "ppc64" }), null);
     for (const platform of ["win32", "darwin", "linux"])
-      expect(assetFor({ platform, arch: "x64" })).not.toContain("docs-tool");
+      assert.ok(!assetFor({ platform, arch: "x64" }).includes("docs-tool"));
   });
 });
 
@@ -36,10 +41,10 @@ describe("ide-tinymist adapter", () => {
   });
 
   it("registers with the language-server service", () => {
-    expect(adapter.id).toBe("ide-tinymist");
-    expect(adapter.grammarScopes).toEqual(["source.typst"]);
-    expect(adapter.settingsKeyPaths).toEqual(["ide-tinymist"]);
-    expect(adapter.restartKeyPaths).toEqual([
+    assert.equal(adapter.id, "ide-tinymist");
+    assert.deepEqual(adapter.grammarScopes, ["source.typst"]);
+    assert.deepEqual(adapter.settingsKeyPaths, ["ide-tinymist"]);
+    assert.deepEqual(adapter.restartKeyPaths, [
       "ide-tinymist.serverPath",
       "ide-tinymist.fontPaths",
       "ide-tinymist.systemFonts",
@@ -62,21 +67,21 @@ describe("ide-tinymist adapter", () => {
     lumine.config.set("ide-tinymist.fontPaths", ["/fonts"]);
     lumine.config.set("ide-tinymist.formatterMode", "typstfmt");
 
-    expect(adapter.getWorkspaceConfiguration("tinymist.fontPaths")).toEqual(["/fonts"]);
-    expect(adapter.getWorkspaceConfiguration("fontPaths")).toEqual(["/fonts"]);
-    expect(adapter.getWorkspaceConfiguration("tinymist.formatterMode")).toBe("typstfmt");
-    expect(adapter.getWorkspaceConfiguration("formatterMode")).toBe("typstfmt");
+    assert.deepEqual(adapter.getWorkspaceConfiguration("tinymist.fontPaths"), ["/fonts"]);
+    assert.deepEqual(adapter.getWorkspaceConfiguration("fontPaths"), ["/fonts"]);
+    assert.equal(adapter.getWorkspaceConfiguration("tinymist.formatterMode"), "typstfmt");
+    assert.equal(adapter.getWorkspaceConfiguration("formatterMode"), "typstfmt");
     // The section named after the server itself carries the whole map.
-    expect(adapter.getWorkspaceConfiguration("tinymist").fontPaths).toEqual(["/fonts"]);
+    assert.deepEqual(adapter.getWorkspaceConfiguration("tinymist").fontPaths, ["/fonts"]);
     // Anything else is not ours to answer.
-    expect(adapter.getWorkspaceConfiguration("tinymist.tinymist")).toBeUndefined();
-    expect(adapter.getWorkspaceConfiguration("editor")).toBeUndefined();
+    assert.equal(adapter.getWorkspaceConfiguration("tinymist.tinymist"), undefined);
+    assert.equal(adapter.getWorkspaceConfiguration("editor"), undefined);
   });
 
   it("carries the same options through the handshake and the push", () => {
     lumine.config.set("ide-tinymist.systemFonts", false);
-    expect(adapter.getInitializationOptions().systemFonts).toBe(false);
-    expect(adapter.getSettings().tinymist.systemFonts).toBe(false);
+    assert.equal(adapter.getInitializationOptions().systemFonts, false);
+    assert.equal(adapter.getSettings().tinymist.systemFonts, false);
   });
 
   it("maps bundle export and every UFCS completion mode", () => {
@@ -86,10 +91,10 @@ describe("ide-tinymist adapter", () => {
     lumine.config.set("ide-tinymist.completion.postfixUfcsRight", false);
 
     const options = adapter.getWorkspaceConfiguration("tinymist");
-    expect(options.exportTarget).toBe("bundle");
-    expect(options.completion.postfixUfcs).toBe(false);
-    expect(options.completion.postfixUfcsLeft).toBe(false);
-    expect(options.completion.postfixUfcsRight).toBe(false);
+    assert.equal(options.exportTarget, "bundle");
+    assert.equal(options.completion.postfixUfcs, false);
+    assert.equal(options.completion.postfixUfcsLeft, false);
+    assert.equal(options.completion.postfixUfcsRight, false);
     for (const key of [
       "exportTarget",
       "completion.postfixUfcs",
@@ -104,7 +109,7 @@ describe("ide-tinymist adapter", () => {
     lumine.config.set("ide-tinymist.features.semanticTokens", true, {
       scopeSelector: ".source.typst",
     });
-    expect(adapter.getWorkspaceConfiguration("tinymist").semanticTokens).toBe("enable");
+    assert.equal(adapter.getWorkspaceConfiguration("tinymist").semanticTokens, "enable");
     lumine.config.unset("ide-tinymist.features.semanticTokens", {
       scopeSelector: ".source.typst",
     });
@@ -114,37 +119,37 @@ describe("ide-tinymist adapter", () => {
   it("keeps the defaults that avoid duplicating typst-tools", () => {
     const options = adapter.getWorkspaceConfiguration("tinymist");
     // typst-tools already compiles Typst documents; both on would export twice.
-    expect(options.exportPdf).toBe("never");
-    expect(options.formatterMode).toBe("typstyle");
-    expect(options.formatterPrintWidth).toBe(120);
-    expect(options.projectResolution).toBe("singleFile");
-    expect(options.lint.enabled).toBe(false);
+    assert.equal(options.exportPdf, "never");
+    assert.equal(options.formatterMode, "typstyle");
+    assert.equal(options.formatterPrintWidth, 120);
+    assert.equal(options.projectResolution, "singleFile");
+    assert.equal(options.lint.enabled, false);
   });
 
   it("omits an unset path rather than sending an empty one", () => {
     const options = adapter.getWorkspaceConfiguration("tinymist");
-    expect(options.rootPath).toBeUndefined();
-    expect(options.fontPaths).toBeUndefined();
-    expect(options.typstExtraArgs).toBeUndefined();
+    assert.equal(options.rootPath, undefined);
+    assert.equal(options.fontPaths, undefined);
+    assert.equal(options.typstExtraArgs, undefined);
     // An empty output pattern is a pattern, not an absent one, and Tinymist
     // resolves it to a relative path it then refuses.
-    expect(options.outputPath).toBeUndefined();
+    assert.equal(options.outputPath, undefined);
     lumine.config.set("ide-tinymist.formatterPrintWidth", 0);
-    expect(adapter.getWorkspaceConfiguration("tinymist").formatterPrintWidth).toBeUndefined();
+    assert.equal(adapter.getWorkspaceConfiguration("tinymist").formatterPrintWidth, undefined);
   });
 
   it("stops the server classifying tokens when the switch is off", () => {
     // One control, not two: what the editor would discard is not computed.
-    expect(adapter.getWorkspaceConfiguration("tinymist").semanticTokens).toBe("enable");
+    assert.equal(adapter.getWorkspaceConfiguration("tinymist").semanticTokens, "enable");
     lumine.config.set("ide-tinymist.features.semanticTokens", false);
-    expect(adapter.getWorkspaceConfiguration("tinymist").semanticTokens).toBe("disable");
+    assert.equal(adapter.getWorkspaceConfiguration("tinymist").semanticTokens, "disable");
   });
 
   it("offers a switch for every capability Tinymist advertises", () => {
     // Read from the server's own capability declaration; Tinymist serves all
     // of them.
-    const { configSchema } = require("../package.json");
-    expect(Object.keys(configSchema.features.properties)).toEqual([
+    const { configSchema } = require("../../package.json");
+    assert.deepEqual(Object.keys(configSchema.features.properties), [
       "diagnostics",
       "autocomplete",
       "hover",
