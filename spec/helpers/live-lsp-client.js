@@ -1,43 +1,19 @@
 const { resolveAdapterServer, serverContext } = require("./server-resolver");
-const childProcess = require("child_process");
-const { createRequire } = require("node:module");
 const path = require("path");
 const { pathToFileURL } = require("url");
 
-const requireIde = createRequire(
-  path.join(lumine.packages.resolvePackagePath("ide"), "package.json"),
+const { LspTestClient } = require(
+  path.join(lumine.packages.resolvePackagePath("ide"), "spec", "helpers", "live-lsp-client"),
 );
-const { configurationContext, workspaceConfiguration } = requireIde(
-  "./lib/workspace-configuration",
-);
-const { createMessageConnection, StreamMessageReader, StreamMessageWriter } =
-  requireIde("vscode-jsonrpc/node");
 
-const withTimeout = (promise, label, timeout = 15000) => {
-  let timer;
-  return Promise.race([
-    promise,
-    new Promise((_resolve, reject) => {
-      timer = setTimeout(() => reject(new Error(`${label} timed out after ${timeout}ms`)), timeout);
-    }),
-  ]).finally(() => clearTimeout(timer));
-};
-
-class LiveLspClient {
+class LiveLspClient extends LspTestClient {
   constructor(adapter, rootPath) {
-    this.adapter = adapter;
-    this.rootPath = rootPath;
-    this.notifications = [];
+    super(adapter, rootPath, { timeout: 15000 });
     this.registrations = [];
-    this.stderr = "";
   }
 
   configurationContext() {
-    return configurationContext(this.rootPath, this.launch, this.session, serverContext().resolver);
-  }
-
-  configuration(items) {
-    return workspaceConfiguration(this.adapter, items, this.configurationContext());
+    return super.configurationContext(serverContext().resolver);
   }
 
   async start() {
@@ -45,26 +21,8 @@ class LiveLspClient {
       this.adapter,
       serverContext({ rootPath: this.rootPath, env: process.env }),
     );
-    this.launch = launch;
-    this.child = childProcess.spawn(launch.command, launch.args || [], {
-      cwd: launch.cwd || this.rootPath,
-      env: { ...process.env, ...(launch.env || {}) },
-      windowsHide: true,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    this.child.stderr.on("data", (chunk) => (this.stderr += chunk.toString()));
-    this.connection = createMessageConnection(
-      new StreamMessageReader(this.child.stdout),
-      new StreamMessageWriter(this.child.stdin),
-      {
-        error: (message) => (this.stderr += `${message}\n`),
-        warn: (message) => (this.stderr += `${message}\n`),
-        info() {},
-        log() {},
-      },
-    );
-    this.connection.onNotification((method, params) => this.notifications.push({ method, params }));
-    this.connection.onRequest("workspace/configuration", ({ items }) => this.configuration(items));
+    this.connect(launch);
+
     this.connection.onRequest("client/registerCapability", ({ registrations }) => {
       this.registrations.push(...registrations);
       return null;
@@ -147,51 +105,10 @@ class LiveLspClient {
     return result;
   }
 
-  request(method, params, timeout) {
-    return withTimeout(
-      this.connection.sendRequest(method, params),
-      `${this.adapter.displayName} ${method}; stderr: ${this.stderr}`,
-      timeout,
-    );
-  }
-
   open(uri, text) {
     this.connection.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "typst", version: 1, text },
     });
-  }
-
-  messages(method) {
-    return this.notifications.filter((message) => message.method === method);
-  }
-
-  waitFor(check, label, timeout = 15000) {
-    return globalThis.conditionPromise(
-      check,
-      () => label + "; stderr: " + this.stderr,
-      timeout,
-      25,
-    );
-  }
-
-  async stop() {
-    if (!this.connection) return;
-    try {
-      await withTimeout(this.connection.sendRequest("shutdown"), "shutdown", 2500);
-      this.connection.sendNotification("exit");
-    } catch {
-      this.child?.kill();
-    }
-    await Promise.race([
-      new Promise((resolve) => this.child.once("exit", resolve)),
-      new Promise((resolve) =>
-        setTimeout(() => {
-          this.child.kill();
-          resolve();
-        }, 1000),
-      ),
-    ]);
-    this.connection.dispose();
   }
 }
 
