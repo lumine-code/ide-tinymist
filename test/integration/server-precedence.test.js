@@ -86,17 +86,14 @@ describe("ide-tinymist server resolution through IDE", () => {
   it("reports the original install guidance when no native binary is available", async () => {
     const context = serverContext({ env: { PATH: "" } });
     assert.equal(await resolveAdapterServer(adapter, context), null);
-    assert.deepEqual(
-      reportMissingServer.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(reportMissingServer), [
       [
-        [
-          "ide-tinymist",
-          {
-            description:
-              "Install [tinymist](https://github.com/Myriad-Dreamin/tinymist) and make sure it is on your PATH, or set its location in the ide-tinymist settings. The editor can also fetch it for you.",
-          },
-        ],
+        "ide-tinymist",
+        {
+          description:
+            "Install [tinymist](https://github.com/Myriad-Dreamin/tinymist) and make sure it is on your PATH, or set its location in the ide-tinymist settings. The editor can also fetch it for you.",
+        },
       ],
-    );
+    ]);
   });
 });
